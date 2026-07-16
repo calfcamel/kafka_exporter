@@ -126,6 +126,7 @@ type kafkaOpts struct {
 	allowAutoTopicCreation   bool
 	verbosityLogLevel        int
 	groupMetricsTimeout      string
+	mrsDomainName            string
 }
 
 type MSKAccessTokenProvider struct {
@@ -242,8 +243,14 @@ func NewExporter(opts kafkaOpts, topicFilter string, topicExclude string, groupF
 			config.Net.SASL.GSSAPI.Realm = opts.realm
 			config.Net.SASL.GSSAPI.Username = opts.saslUsername
 			if opts.kerberosAuthType == "keytabAuth" {
+				if opts.mrsDomainName != "" {
+					klog.Infof("Accept mrs domain name %s", opts.mrsDomainName)
+				}
 				config.Net.SASL.GSSAPI.AuthType = sarama.KRB5_KEYTAB_AUTH
 				config.Net.SASL.GSSAPI.KeyTabPath = opts.keyTabPath
+				config.Net.SASL.GSSAPI.BuildSpn = func(serviceName, host string) string {
+					return fmt.Sprintf("%s/%s", serviceName, opts.mrsDomainName)
+				}
 			} else {
 				config.Net.SASL.GSSAPI.AuthType = sarama.KRB5_USER_AUTH
 				config.Net.SASL.GSSAPI.Password = saslPassword
@@ -914,6 +921,7 @@ func main() {
 	toFlagBoolVar("kafka.allow-auto-topic-creation", "If true, the broker may auto-create topics that we requested which do not already exist, default is false.", false, "false", &opts.allowAutoTopicCreation)
 	toFlagIntVar("verbosity", "Verbosity log level", 0, "0", &opts.verbosityLogLevel)
 	toFlagStringVar("group.metrics.timeout", "Timeout for emitting consumer group metrics", "5m", &opts.groupMetricsTimeout)
+	toFlagStringVar("mrs.domain.name", "MRS domain name", "", &opts.mrsDomainName)
 
 	plConfig := plog.Config{}
 	plogflag.AddFlags(kingpin.CommandLine, &plConfig)
