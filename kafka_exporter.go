@@ -119,6 +119,7 @@ type kafkaOpts struct {
 	realm                    string
 	keyTabPath               string
 	kerberosAuthType         string
+	kerberosServicePrincipal string
 	offsetShowAll            bool
 	topicWorkers             int
 	groupWorkers             int
@@ -241,6 +242,9 @@ func NewExporter(opts kafkaOpts, topicFilter string, topicExclude string, groupF
 			config.Net.SASL.GSSAPI.KerberosConfigPath = opts.kerberosConfigPath
 			config.Net.SASL.GSSAPI.Realm = opts.realm
 			config.Net.SASL.GSSAPI.Username = opts.saslUsername
+			if opts.kerberosServicePrincipal != "" {
+				klog.Warningf("sasl.kerberos-service-principal is set to %q, but the current Sarama dependency does not expose a direct service principal override; the broker host may still be appended during Kerberos ticket acquisition", opts.kerberosServicePrincipal)
+			}
 			if opts.kerberosAuthType == "keytabAuth" {
 				config.Net.SASL.GSSAPI.AuthType = sarama.KRB5_KEYTAB_AUTH
 				config.Net.SASL.GSSAPI.KeyTabPath = opts.keyTabPath
@@ -890,6 +894,7 @@ func main() {
 	toFlagStringVar("sasl.realm", "Kerberos realm", "", &opts.realm)
 	toFlagStringVar("sasl.kerberos-auth-type", "Kerberos auth type. Either 'keytabAuth' or 'userAuth'", "", &opts.kerberosAuthType)
 	toFlagStringVar("sasl.keytab-path", "Kerberos keytab file path", "", &opts.keyTabPath)
+	toFlagStringVar("sasl.kerberos-service-principal", "Explicit Kerberos service principal override for environments such as Huawei MRS (for example: kafka@EXAMPLE.COM). Note: the current Sarama dependency may still append the broker host.", "", &opts.kerberosServicePrincipal)
 	toFlagBoolVar("sasl.disable-PA-FX-FAST", "Configure the Kerberos client to not use PA_FX_FAST, default is false.", false, "false", &opts.saslDisablePAFXFast)
 	toFlagBoolVar("tls.enabled", "Connect to Kafka using TLS, default is false.", false, "false", &opts.useTLS)
 	toFlagStringVar("tls.server-name", "Used to verify the hostname on the returned certificates unless tls.insecure-skip-tls-verify is given. The kafka server's name should be given.", "", &opts.tlsServerName)
